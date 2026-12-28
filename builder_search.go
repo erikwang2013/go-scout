@@ -21,11 +21,7 @@ func (b *Builder) Get(ctx context.Context) ([]ResultItem, error) {
 		return nil, err
 	}
 	raw = b.ApplyAfterRawSearchCallback(raw)
-	for _, p := range b.resultProcessors {
-		if p != nil {
-			raw = p(raw)
-		}
-	}
+	raw = b.applyResultProcessors(raw)
 	models, err := b.Engine.Map(ctx, b, raw)
 	if err != nil {
 		return nil, err
@@ -76,15 +72,14 @@ func (b *Builder) Paginate(ctx context.Context, perPage, page int, pageName stri
 	if page <= 0 {
 		page = 1
 	}
-	if b.Offset == 0 {
-		b.Offset = (page - 1) * perPage
-	}
+	b.Offset = (page - 1) * perPage
 
 	raw, err := b.Engine.Paginate(ctx, b, perPage, page)
 	if err != nil {
 		return nil, err
 	}
 	raw = b.ApplyAfterRawSearchCallback(raw)
+	raw = b.applyResultProcessors(raw)
 	models, err := b.Engine.Map(ctx, b, raw)
 	if err != nil {
 		return nil, err
@@ -116,14 +111,13 @@ func (b *Builder) PaginateRaw(ctx context.Context, perPage, page int, pageName s
 	if page <= 0 {
 		page = 1
 	}
-	if b.Offset == 0 {
-		b.Offset = (page - 1) * perPage
-	}
+	b.Offset = (page - 1) * perPage
 	raw, err := b.Engine.Paginate(ctx, b, perPage, page)
 	if err != nil {
 		return nil, err
 	}
 	raw = b.ApplyAfterRawSearchCallback(raw)
+	raw = b.applyResultProcessors(raw)
 	return b.pageResult(b.hitItems(raw), raw, perPage, page, pageName), nil
 }
 
@@ -138,14 +132,13 @@ func (b *Builder) SimplePaginate(ctx context.Context, perPage, page int, pageNam
 	if page <= 0 {
 		page = 1
 	}
-	if b.Offset == 0 {
-		b.Offset = (page - 1) * perPage
-	}
+	b.Offset = (page - 1) * perPage
 	raw, err := b.Engine.Paginate(ctx, b, perPage, page)
 	if err != nil {
 		return nil, err
 	}
 	raw = b.ApplyAfterRawSearchCallback(raw)
+	raw = b.applyResultProcessors(raw)
 	models, err := b.Engine.Map(ctx, b, raw)
 	if err != nil {
 		return nil, err
@@ -167,26 +160,27 @@ func (b *Builder) SimplePaginateRaw(ctx context.Context, perPage, page int, page
 	if page <= 0 {
 		page = 1
 	}
-	if b.Offset == 0 {
-		b.Offset = (page - 1) * perPage
-	}
+	b.Offset = (page - 1) * perPage
 	raw, err := b.Engine.Paginate(ctx, b, perPage, page)
 	if err != nil {
 		return nil, err
 	}
 	raw = b.ApplyAfterRawSearchCallback(raw)
+	raw = b.applyResultProcessors(raw)
 	return b.simplePageResult(b.hitItems(raw), perPage, page, pageName), nil
 }
 
-// Cursor streams results lazily, mirroring Builder::cursor().
+// Cursor streams results lazily, mirroring Builder::cursor(). The search runs
+// before returning so engine errors surface to the caller instead of being
+// swallowed by the streaming goroutine.
 func (b *Builder) Cursor(ctx context.Context) (<-chan ResultItem, error) {
+	items, err := b.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
 	ch := make(chan ResultItem, 16)
 	go func() {
 		defer close(ch)
-		items, err := b.Get(ctx)
-		if err != nil {
-			return
-		}
 		for _, it := range items {
 			select {
 			case ch <- it:
@@ -196,6 +190,20 @@ func (b *Builder) Cursor(ctx context.Context) (<-chan ResultItem, error) {
 		}
 	}()
 	return ch, nil
+}
+
+// applyResultProcessors runs the registered processors in order; a processor
+// returning nil leaves the result unchanged.
+func (b *Builder) applyResultProcessors(raw *Result) *Result {
+	for _, p := range b.resultProcessors {
+		if p == nil {
+			continue
+		}
+		if r := p(raw); r != nil {
+			raw = r
+		}
+	}
+	return raw
 }
 
 // GetAggregations returns the aggregation payloads, or an empty map when the
@@ -305,9 +313,9 @@ func (b *Builder) attachMeta(models []ScoutModel, raw *Result) []ResultItem {
 func (b *Builder) hitItems(raw *Result) []ResultItem {
 	items := make([]ResultItem, 0, len(raw.Hits))
 	for _, h := range raw.Hits {
-		src := h.Source
-		if src == nil {
-			src = map[string]any{}
+		src := make(map[string]any, len(h.Source)+4)
+		for k, v := range h.Source {
+			src[k] = v
 		}
 		src["_score"] = h.Score
 		src["_id"] = h.ID

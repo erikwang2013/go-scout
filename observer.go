@@ -66,11 +66,12 @@ func (o *ModelObserver) WhileForcingUpdate(fn func() error) error {
 	o.mu.Lock()
 	o.forceSaving = true
 	o.mu.Unlock()
-	err := fn()
-	o.mu.Lock()
-	o.forceSaving = false
-	o.mu.Unlock()
-	return err
+	defer func() {
+		o.mu.Lock()
+		o.forceSaving = false
+		o.mu.Unlock()
+	}()
+	return fn()
 }
 
 func (o *ModelObserver) isForceSaving() bool {

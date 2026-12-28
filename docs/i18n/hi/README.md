@@ -9,7 +9,7 @@
 # go-scout
 
 > Go में लिखा गया सर्च-सिंक लाइब्रेरी — Laravel Scout का Go पोर्ट (PHP प्लगइन [webman-scout](https://github.com/shopwwi/webman-scout) पर आधारित)।
-> Go 1.24 · केवल मानक लाइब्रेरी, शून्य थर्ड-पार्टी निर्भरता · संस्करण v1.4.0
+> Go 1.24 · केवल मानक लाइब्रेरी, शून्य थर्ड-पार्टी निर्भरता · संस्करण v1.4.1
 
 **Languages / 语言**: [中文](../../../README.md) · [English](../en/README.md) · [한국어](../ko/README.md) · [Русский](../ru/README.md) · [Deutsch](../de/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [Português](../pt/README.md) · [हिन्दी](./README.md) · [العربية](../ar/README.md) · [বাংলা](../bn/README.md) · [Bahasa Indonesia](../id/README.md) · [日本語](../ja/README.md)
 

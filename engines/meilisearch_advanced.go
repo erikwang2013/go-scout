@@ -63,7 +63,7 @@ func (e *MeilisearchEngine) UpdateVectors(ctx context.Context, models []scout.Sc
 	if len(models) == 0 {
 		return nil
 	}
-	docs := meiliDocuments(models)
+	docs := meiliDocuments(e.cfg, models)
 	for i := range docs {
 		// The i < len(vectors) guard keeps the caller contract (models and
 		// vectors are paired 1:1), but Meili's PUT /documents is a full
@@ -414,8 +414,5 @@ func (e *MeilisearchEngine) parse(raw map[string]any, b *scout.Builder) *scout.R
 		res.Took = t
 	}
 	res.Raw = raw
-	for _, p := range b.GetResultProcessors() {
-		res = p(res)
-	}
 	return res
 }

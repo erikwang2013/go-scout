@@ -2,6 +2,7 @@ package engines
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -147,5 +148,21 @@ func TestAlgoliaIdentifyOnTheWire(t *testing.T) {
 	}
 	if got := rec.header.Get("X-Algolia-API-Key"); got != "ADMINKEY" {
 		t.Errorf("wire auth lost: %q", got)
+	}
+}
+
+// Flush clears the index via Algolia's clear endpoint, keeping the index.
+func TestAlgoliaFlushClearsIndex(t *testing.T) {
+	srv, rec := mtsCapture(t, `{"taskID":1,"deletedAt":"2026-01-01T00:00:00Z"}`)
+	t.Setenv("ALGOLIA_APP_ID", "APPID")
+	t.Setenv("ALGOLIA_SECRET", "ADMINKEY")
+	t.Setenv("ALGOLIA_HOST", srv.URL)
+	e := newAlgolia(scout.DefaultConfig())
+	e.client = srv.Client()
+	if err := e.Flush(context.Background(), &stubModel{ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if rec.method != http.MethodPost || rec.path != "/1/indexes/products/clear" {
+		t.Errorf("flush request = %s %s, want POST /1/indexes/products/clear", rec.method, rec.path)
 	}
 }

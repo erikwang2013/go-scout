@@ -123,7 +123,9 @@ func doImport(ctx context.Context, s *scout.Scout, model scout.ScoutModel, src *
 	fs := flag.NewFlagSet("import", flag.ContinueOnError)
 	chunk := fs.Int("chunk", 0, "records per chunk (0 = scout.chunk.searchable)")
 	fresh := fs.Bool("fresh", false, "flush the index before importing")
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
 	_ = fs.Arg(0) // model class; the demo ships one model type
 
 	sr := s.Searchable(model, src)
@@ -150,7 +152,9 @@ func doImport(ctx context.Context, s *scout.Scout, model scout.ScoutModel, src *
 
 func doFlush(ctx context.Context, s *scout.Scout, model scout.ScoutModel, src *scout.MemorySource, args []string) {
 	fs := flag.NewFlagSet("flush", flag.ContinueOnError)
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
 	_ = fs.Arg(0)
 	sr := s.Searchable(model, src)
 	if err := sr.RemoveAllFromSearch(ctx); err != nil {
@@ -162,7 +166,9 @@ func doFlush(ctx context.Context, s *scout.Scout, model scout.ScoutModel, src *s
 func doIndex(ctx context.Context, s *scout.Scout, args []string) {
 	fs := flag.NewFlagSet("index", flag.ContinueOnError)
 	key := fs.String("key", "", "primary key column name")
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
 	name := fs.Arg(0)
 	if name == "" {
 		fmt.Fprintln(os.Stderr, "index: missing index name")
@@ -189,7 +195,9 @@ func doIndex(ctx context.Context, s *scout.Scout, args []string) {
 
 func doDeleteIndex(ctx context.Context, s *scout.Scout, args []string) {
 	fs := flag.NewFlagSet("delete-index", flag.ContinueOnError)
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
 	name := fs.Arg(0)
 	if name == "" {
 		fmt.Fprintln(os.Stderr, "delete-index: missing index name")
@@ -216,7 +224,9 @@ func doQueueImport(ctx context.Context, s *scout.Scout, model scout.ScoutModel, 
 	minKey := fs.String("min", "", "lowest primary key (default: lowest)")
 	maxKey := fs.String("max", "", "highest primary key (default: highest)")
 	workers := fs.Int("workers", 2, "in-process queue workers")
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
 	_ = fs.Arg(0)
 
 	sr := s.Searchable(model, src)
@@ -231,14 +241,21 @@ func doQueueImport(ctx context.Context, s *scout.Scout, model scout.ScoutModel, 
 	keys := intKeys(models)
 	lo, hi := keys[0], keys[len(keys)-1]
 	if *minKey != "" {
-		if v, err := strconv.Atoi(*minKey); err == nil {
-			lo = v
+		v, err := strconv.Atoi(*minKey)
+		if err != nil {
+			fatal(fmt.Errorf("queue-import: invalid --min %q: %w", *minKey, err))
 		}
+		lo = v
 	}
 	if *maxKey != "" {
-		if v, err := strconv.Atoi(*maxKey); err == nil {
-			hi = v
+		v, err := strconv.Atoi(*maxKey)
+		if err != nil {
+			fatal(fmt.Errorf("queue-import: invalid --max %q: %w", *maxKey, err))
 		}
+		hi = v
+	}
+	if lo > hi {
+		fatal(fmt.Errorf("queue-import: --min %d is greater than --max %d", lo, hi))
 	}
 	size := *chunk
 	if size <= 0 {
@@ -251,15 +268,19 @@ func doQueueImport(ctx context.Context, s *scout.Scout, model scout.ScoutModel, 
 	q := sr.Queue()
 	q.Start(*workers)
 	defer q.Stop()
-	for start := lo; start <= hi; start += size {
+	for start := lo; start <= hi; {
 		end := start + size - 1
-		if end > hi {
+		if end < start || end > hi {
 			end = hi
 		}
 		fmt.Printf("Queued [post] models up to ID: %d\n", end)
 		if err := q.PushNamed("scout_make_range", rangeJob(sr, models, start, end)); err != nil {
 			fatal(err)
 		}
+		if end == hi {
+			break
+		}
+		start = end + 1
 	}
 	q.Stop()
 	fmt.Println("All [post] records have been queued for importing.")
@@ -268,7 +289,7 @@ func doQueueImport(ctx context.Context, s *scout.Scout, model scout.ScoutModel, 
 // rangeJob returns a queued job that indexes the records whose key lies in
 // [lo, hi], mirroring the PHP scout_make_range range job.
 func rangeJob(sr *scout.Searchable, models []scout.ScoutModel, lo, hi int) func() error {
-	batch := make([]scout.ScoutModel, 0, hi-lo+1)
+	batch := make([]scout.ScoutModel, 0, len(models))
 	for _, m := range models {
 		if k, err := strconv.Atoi(scout.KeyString(m.ScoutKey())); err == nil && k >= lo && k <= hi {
 			batch = append(batch, m)
@@ -286,7 +307,9 @@ func rangeJob(sr *scout.Searchable, models []scout.ScoutModel, lo, hi int) func(
 func doSyncIndexSettings(ctx context.Context, s *scout.Scout, args []string) {
 	fs := flag.NewFlagSet("sync-index-settings", flag.ContinueOnError)
 	driver := fs.String("driver", "", "driver to sync (default: configured default)")
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
 	if *driver == "" {
 		*driver = s.Config.Driver()
 	}
@@ -351,7 +374,9 @@ func intKeys(models []scout.ScoutModel) []int {
 func doMascot(args []string) {
 	fs := flag.NewFlagSet("mascot", flag.ContinueOnError)
 	svg := fs.Bool("svg", false, "print the mascot as SVG (docs/mascot.svg) instead of ASCII")
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		os.Exit(2)
+	}
 	if *svg {
 		fmt.Print(scout.MascotSVG)
 		return

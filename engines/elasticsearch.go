@@ -143,6 +143,7 @@ func esUpdate(ctx context.Context, client *http.Client, base string, cfg *scout.
 		if doc == nil {
 			doc = map[string]any{}
 		}
+		withSoftDeleteMetadata(cfg, m, doc)
 		path := base + "/" + esIndex(m, cfg) + "/_doc/" + url.PathEscape(scout.KeyString(m.ScoutKey()))
 		if _, err := DoJSON(ctx, client, http.MethodPost, path, nil, doc); err != nil {
 			return esErr("update", err)
@@ -356,9 +357,6 @@ func esParse(raw map[string]any, b *scout.Builder) *scout.Result {
 		res.TimedOut = to
 	}
 	res.Raw = raw
-	for _, p := range b.GetResultProcessors() {
-		res = p(res)
-	}
 	return res
 }
 

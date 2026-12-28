@@ -9,7 +9,7 @@
 # go-scout
 
 > مكتبة مزامنة بحث مكتوبة بلغة Go — منفذ Go لـ Laravel Scout (استنادًا إلى إضافة PHP [webman-scout](https://github.com/shopwwi/webman-scout)).
-> Go 1.24 · المكتبة القياسية فقط، بدون أي اعتماديات خارجية · الإصدار v1.4.0
+> Go 1.24 · المكتبة القياسية فقط، بدون أي اعتماديات خارجية · الإصدار v1.4.1
 
 **Languages / 语言**: [中文](../../../README.md) · [English](../en/README.md) · [한국어](../ko/README.md) · [Русский](../ru/README.md) · [Deutsch](../de/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [Português](../pt/README.md) · [हिन्दी](../hi/README.md) · [العربية](./README.md) · [বাংলা](../bn/README.md) · [Bahasa Indonesia](../id/README.md) · [日本語](../ja/README.md)
 

@@ -223,7 +223,7 @@ func TestDatabaseOrderByAndRelevance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildSQL: %v", err)
 	}
-	assertSQL(t, got, `SELECT * FROM recs WHERE (recs.id = ? OR recs.body @@ websearch_to_tsquery("french", ?)) ORDER BY ts_rank(to_tsvector("french", recs.body), websearch_to_tsquery("french", ?)) DESC`,
+	assertSQL(t, got, `SELECT * FROM recs WHERE (recs.id = ? OR recs.body @@ websearch_to_tsquery('french', ?)) ORDER BY ts_rank(to_tsvector('french', recs.body), websearch_to_tsquery('french', ?)) DESC`,
 		args, []any{"42", "42", "42"})
 
 	// Explicit orders take precedence over relevance ranking.

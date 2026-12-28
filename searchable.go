@@ -20,7 +20,7 @@ type Searchable struct {
 
 // NewSearchable builds a Searchable with a fresh queue and event bus.
 func NewSearchable(model ScoutModel, source Source[ScoutModel], engine Engine, cfg *Config) *Searchable {
-	return NewSearchableWith(model, source, engine, cfg, NewQueue(cfg.Queue()), NewEventBus())
+	return NewSearchableWith(model, source, engine, cfg, nil, nil)
 }
 
 // NewSearchableWith builds a Searchable with an injected queue and event bus,

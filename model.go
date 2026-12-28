@@ -215,6 +215,9 @@ func IsIntegerKey(m ScoutModel) bool {
 // insertion order. Engines use this as the default search column set, mirroring
 // array_keys($model->toSearchableArray()) in the PHP database engine.
 func FieldNames(m ScoutModel) []string {
+	if m == nil {
+		return nil
+	}
 	arr := m.ToSearchableArray()
 	out := make([]string, 0, len(arr))
 	for k := range arr {

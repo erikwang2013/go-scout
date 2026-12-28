@@ -392,9 +392,6 @@ func (e *TypesenseEngine) parse(raw map[string]any, b *scout.Builder) *scout.Res
 		res.Took = int(s)
 	}
 	res.Raw = raw
-	for _, p := range b.GetResultProcessors() {
-		res = p(res)
-	}
 	return res
 }
 

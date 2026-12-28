@@ -9,7 +9,7 @@
 # go-scout
 
 > A search synchronization library written in Go — a Go port of Laravel Scout (based on the PHP plugin [webman-scout](https://github.com/shopwwi/webman-scout)).
-> Go 1.24 · pure standard library, zero third-party dependencies · version v1.4.0
+> Go 1.24 · pure standard library, zero third-party dependencies · version v1.4.1
 
 **Languages / 语言**: [中文](../../../README.md) · [English](./README.md) · [한국어](../ko/README.md) · [Русский](../ru/README.md) · [Deutsch](../de/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [Português](../pt/README.md) · [हिन्दी](../hi/README.md) · [العربية](../ar/README.md) · [বাংলা](../bn/README.md) · [Bahasa Indonesia](../id/README.md) · [日本語](../ja/README.md)
 

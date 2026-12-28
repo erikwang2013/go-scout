@@ -67,6 +67,7 @@ func (e *XunSearchEngine) Update(ctx context.Context, models []scout.ScoutModel)
 		if doc == nil {
 			doc = map[string]any{}
 		}
+		withSoftDeleteMetadata(e.cfg, m, doc)
 		doc[scout.KeyNameOf(m)] = m.ScoutKey()
 		raw, err := json.Marshal(doc)
 		if err != nil {
@@ -248,6 +249,11 @@ func (e *XunSearchEngine) endpoint(project string) (xsEndpoint, error) {
 	if e.configPath == "" {
 		return ep, nil
 	}
+	// The project name selects an ini file: reject separators and traversal so
+	// it can only resolve directly under config_path.
+	if project == "" || filepath.Base(project) != project || project == "." || project == ".." {
+		return ep, fmt.Errorf("scout: xunsearch invalid project name: %q", project)
+	}
 	file := filepath.Join(e.configPath, project+".ini")
 	data, err := os.ReadFile(file)
 	if err != nil {
@@ -341,9 +347,6 @@ func (e *XunSearchEngine) parse(raw map[string]any, b *scout.Builder) *scout.Res
 		res.Aggregations = map[string]any{"facets": fc}
 	}
 	res.Raw = raw
-	for _, p := range b.GetResultProcessors() {
-		res = p(res)
-	}
 	return res
 }
 

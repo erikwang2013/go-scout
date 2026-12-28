@@ -296,7 +296,7 @@ func (e *DatabaseEngine) searchConditions(b *scout.Builder) (string, []any, erro
 				if err != nil {
 					return "", nil, err
 				}
-				frag = append(frag, fmt.Sprintf("%s @@ %s(%q, ?)", ic, tsMode(opts), language))
+				frag = append(frag, fmt.Sprintf("%s @@ %s('%s', ?)", ic, tsMode(opts), language))
 			}
 			parts = append(parts, strings.Join(frag, " OR "))
 			args = append(args, q)
@@ -451,9 +451,9 @@ func relevanceRank(m scout.ScoutModel, table string, cols []string, query string
 		if err != nil {
 			return "", nil, err
 		}
-		vecs = append(vecs, fmt.Sprintf("to_tsvector(%q, %s)", language, col))
+		vecs = append(vecs, fmt.Sprintf("to_tsvector('%s', %s)", language, col))
 	}
-	out := fmt.Sprintf("ts_rank(%s, %s(%q, ?)) DESC", strings.Join(vecs, " || "), tsMode(opts), language)
+	out := fmt.Sprintf("ts_rank(%s, %s('%s', ?)) DESC", strings.Join(vecs, " || "), tsMode(opts), language)
 	return out, []any{query}, nil
 }
 

@@ -92,9 +92,6 @@ type Builder struct {
 	// SoftDelete seeds the __soft_deleted=0 constraint when the model is
 	// soft-deletable and the soft_delete config is enabled.
 	SoftDelete bool
-
-	// modelType is the concrete type of Model, used by As() to type-assert.
-	modelType reflect.Type
 }
 
 // NewBuilder creates a builder for a model type, mirroring Scout::search().
@@ -113,7 +110,6 @@ func NewBuilder(model ScoutModel, source Source[ScoutModel], engine Engine, cfg 
 		aggregations: map[string]Aggregation{},
 		facets:       map[string]map[string]any{},
 		SoftDelete:   softDelete,
-		modelType:    reflect.TypeOf(model),
 	}
 	if softDelete {
 		b.Wheres["__soft_deleted"] = 0
@@ -316,6 +312,7 @@ func (b *Builder) ClearAdvancedConditions() *Builder {
 	b.vectorSearch = nil
 	b.advancedWheres = nil
 	b.sorts = nil
+	b.Orders = nil
 	b.aggregations = map[string]Aggregation{}
 	b.facets = map[string]map[string]any{}
 	b.resultProcessors = nil
@@ -328,6 +325,9 @@ func (b *Builder) ClearAdvancedConditions() *Builder {
 func (b *Builder) GetIndex() string {
 	if b.Index != "" {
 		return b.Index
+	}
+	if b.Model == nil {
+		return ""
 	}
 	return SearchableAsOf(b.Model, b.configPrefix())
 }
@@ -430,8 +430,12 @@ func (b *Builder) SearchFields() []string {
 
 // Debug returns a dump of the builder state, mirroring Builder::debug().
 func (b *Builder) Debug() map[string]any {
+	model := ""
+	if t := reflect.TypeOf(b.Model); t != nil {
+		model = t.String()
+	}
 	return map[string]any{
-		"model":          reflect.TypeOf(b.Model).String(),
+		"model":          model,
 		"query":          b.Query,
 		"index":          b.GetIndex(),
 		"wheres":         b.Wheres,

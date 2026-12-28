@@ -93,18 +93,21 @@ func (q *Queue) PushNamed(name string, fn func() error) error {
 		return runInline(name, fn)
 	}
 	q.mu.Lock()
-	defer q.mu.Unlock()
-	if !q.started || q.closed {
+	if q.started && !q.closed {
+		select {
+		case q.jobs <- queueJob{name: name, fn: fn}:
+			q.mu.Unlock()
+			return nil
+		default:
+			log.Printf("scout: warning: queue full; falling back to synchronous %s.", jobLabel(name))
+		}
+	} else {
 		log.Printf("scout: warning: queue has no workers; falling back to synchronous %s.", jobLabel(name))
-		return runInline(name, fn)
 	}
-	select {
-	case q.jobs <- queueJob{name: name, fn: fn}:
-		return nil
-	default:
-		log.Printf("scout: warning: queue full; falling back to synchronous %s.", jobLabel(name))
-		return runInline(name, fn)
-	}
+	// Release before running inline: the job may Push again, and slow jobs must
+	// not block other dispatches or Stop.
+	q.mu.Unlock()
+	return runInline(name, fn)
 }
 
 // runInline executes fn in the caller's goroutine.

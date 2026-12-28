@@ -81,7 +81,7 @@ func DoJSON(ctx context.Context, client *http.Client, method, url string, header
 		return nil, fmt.Errorf("scout: http %s %s: %w", method, url, err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(resp.Body)
+	raw, err := readLimited(resp.Body, maxResponseBytes)
 	if err != nil {
 		return nil, fmt.Errorf("scout: read response: %w", err)
 	}
@@ -121,12 +121,28 @@ func DoBytes(ctx context.Context, client *http.Client, method, url string, heade
 		return nil, fmt.Errorf("scout: http %s %s: %w", method, url, err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(resp.Body)
+	raw, err := readLimited(resp.Body, maxResponseBytes)
 	if err != nil {
 		return nil, fmt.Errorf("scout: read response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("scout: %s %s returned %d: %s", method, url, resp.StatusCode, trimBody(raw))
+	}
+	return raw, nil
+}
+
+// maxResponseBytes caps how much of a remote response an engine will read so a
+// misbehaving server cannot exhaust memory.
+const maxResponseBytes = 64 << 20
+
+// readLimited reads r up to limit bytes and errors when the body is larger.
+func readLimited(r io.Reader, limit int64) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > limit {
+		return nil, fmt.Errorf("response exceeds %d bytes", limit)
 	}
 	return raw, nil
 }
@@ -154,13 +170,14 @@ func Keys(models []scout.ScoutModel) []any {
 	return out
 }
 
-// IndexName returns the index name for a model under the given prefix.
+// IndexName returns the index name used when writing a model, honoring
+// IndexableAser. Search paths use the builder's model index (SearchableAser).
 func IndexName(m scout.ScoutModel, cfg *scout.Config) string {
 	prefix := ""
 	if cfg != nil {
 		prefix = cfg.Prefix()
 	}
-	return scout.SearchableAsOf(m, prefix)
+	return scout.IndexableAsOf(m, prefix)
 }
 
 // Result converts a raw engine payload into scout.Result, copying hit ids,
@@ -174,9 +191,13 @@ func Result(hits []map[string]any, total int, extra ...map[string]any) *scout.Re
 		for k, v := range m {
 			switch k {
 			case "aggregations":
-				res.Aggregations = v.(map[string]any)
+				if agg, ok := v.(map[string]any); ok {
+					res.Aggregations = agg
+				}
 			case "suggestions":
-				res.Suggestions = v.(map[string]any)
+				if sug, ok := v.(map[string]any); ok {
+					res.Suggestions = sug
+				}
 			case "raw":
 				res.Raw = v
 			case "max_score":
@@ -187,6 +208,23 @@ func Result(hits []map[string]any, total int, extra ...map[string]any) *scout.Re
 		}
 	}
 	return res
+}
+
+// withSoftDeleteMetadata mirrors Searchable::pushSoftDeleteMetadata: when
+// soft_delete is enabled and the model is a SoftDeleter, the indexed document
+// carries __soft_deleted (0/1) so query filters can exclude trashed records.
+func withSoftDeleteMetadata(cfg *scout.Config, m scout.ScoutModel, doc map[string]any) map[string]any {
+	if cfg == nil || !cfg.SoftDelete() {
+		return doc
+	}
+	if sd, ok := m.(scout.SoftDeleter); ok {
+		v := 0
+		if sd.Trashed() {
+			v = 1
+		}
+		doc["__soft_deleted"] = v
+	}
+	return doc
 }
 
 // Hit converts a raw hit map into a scout.Hit.

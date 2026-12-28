@@ -64,7 +64,7 @@ func (e *TypesenseEngine) Update(ctx context.Context, models []scout.ScoutModel)
 	}
 	path := e.base + "/collections/" + url.PathEscape(IndexName(models[0], e.cfg)) +
 		"/documents?action=" + url.QueryEscape(e.action)
-	body, err := json.Marshal(tsDocuments(models))
+	body, err := json.Marshal(tsDocuments(e.cfg, models))
 	if err != nil {
 		return fmt.Errorf("scout: typesense update: encode documents: %w", err)
 	}
@@ -105,8 +105,8 @@ func jsonUnmarshalList(raw []byte) ([]any, error) {
 	return out, nil
 }
 
-// Delete removes each model from its collection. Missing documents are ignored,
-// matching the PHP engine's catch-all.
+// Delete removes each model from its collection. Missing documents (404) are
+// ignored; other failures are returned.
 func (e *TypesenseEngine) Delete(ctx context.Context, models []scout.ScoutModel) error {
 	if len(models) == 0 {
 		return nil
@@ -115,16 +115,25 @@ func (e *TypesenseEngine) Delete(ctx context.Context, models []scout.ScoutModel)
 	for _, m := range models {
 		id := url.PathEscape(scout.KeyString(m.ScoutKey()))
 		_, err := DoJSON(ctx, e.client, http.MethodDelete, e.base+"/collections/"+url.PathEscape(name)+"/documents/"+id, e.headers(), nil)
-		if err != nil {
-			continue
+		if err != nil && !strings.Contains(err.Error(), "returned 404") {
+			return fmt.Errorf("scout: typesense delete: %w", err)
 		}
 	}
 	return nil
 }
 
-// Search runs the query described by b.
+// Search runs the query described by b, translating a builder offset into
+// Typesense's 1-based page number.
 func (e *TypesenseEngine) Search(ctx context.Context, b *scout.Builder) (*scout.Result, error) {
-	return e.run(ctx, b, b.GetLimit(), 1)
+	perPage := b.GetLimit()
+	if perPage <= 0 {
+		perPage = 20
+	}
+	page := 1
+	if off := b.GetOffset(); off > 0 {
+		page = off/perPage + 1
+	}
+	return e.run(ctx, b, perPage, page)
 }
 
 // AdvancedSearch runs the full advanced query (filters, sorts, facets, vector).
@@ -324,13 +333,14 @@ func tsFilters(b *scout.Builder) string {
 
 // --- helpers ---
 
-func tsDocuments(models []scout.ScoutModel) []map[string]any {
+func tsDocuments(cfg *scout.Config, models []scout.ScoutModel) []map[string]any {
 	out := make([]map[string]any, 0, len(models))
 	for _, m := range models {
 		doc := m.ToSearchableArray()
 		if doc == nil {
 			doc = map[string]any{}
 		}
+		withSoftDeleteMetadata(cfg, m, doc)
 		doc["id"] = m.ScoutKey()
 		out = append(out, doc)
 	}

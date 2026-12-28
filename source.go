@@ -41,6 +41,7 @@ func (s *MemorySource) Remove(keys ...any) {
 			kept = append(kept, m)
 		}
 	}
+	clear(s.models[len(kept):])
 	s.models = kept
 }
 

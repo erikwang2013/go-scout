@@ -381,3 +381,33 @@ func TestTypesenseMap(t *testing.T) {
 		t.Errorf("order = %v %v", models[0].ScoutKey(), models[1].ScoutKey())
 	}
 }
+
+// Only 404s are ignored on delete; other server errors must surface.
+func TestTypesenseDeletePropagatesServerError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprint(w, `{"message":"boom"}`)
+	}))
+	t.Cleanup(srv.Close)
+	e := NewTypesense(scout.DefaultConfig())
+	e.base, e.client = srv.URL, srv.Client()
+	if err := e.Delete(context.Background(), []scout.ScoutModel{&stubModel{ID: 1}}); err == nil {
+		t.Fatal("500 on delete must be reported")
+	}
+}
+
+// Search maps a builder offset onto Typesense's 1-based page parameter.
+func TestTypesenseSearchHonorsOffset(t *testing.T) {
+	srv, rec := mtsCapture(t, `{"hits":[],"found":0}`)
+	e := NewTypesense(scout.DefaultConfig())
+	e.base, e.client = srv.URL, srv.Client()
+	b := newBuilder(t, nil)
+	b.Take(10).Skip(20)
+	if _, err := e.Search(context.Background(), b); err != nil {
+		t.Fatal(err)
+	}
+	body := rec.JSON(t)
+	if body["per_page"] != 10.0 || body["page"] != 3.0 {
+		t.Errorf("per_page=%v page=%v, want 10/3", body["per_page"], body["page"])
+	}
+}

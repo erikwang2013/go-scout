@@ -9,7 +9,7 @@
 # go-scout
 
 > Pustaka sinkronisasi pencarian yang ditulis dalam Go — port Laravel Scout ke Go (berbasis plugin PHP [webman-scout](https://github.com/shopwwi/webman-scout)).
-> Go 1.24 · 100 % implementasi pustaka standar, tanpa dependensi pihak ketiga · versi v1.4.0
+> Go 1.24 · 100 % implementasi pustaka standar, tanpa dependensi pihak ketiga · versi v1.4.1
 
 **Languages / 语言**: [中文](../../../README.md) · [English](../en/README.md) · [한국어](../ko/README.md) · [Русский](../ru/README.md) · [Deutsch](../de/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [Português](../pt/README.md) · [हिन्दी](../hi/README.md) · [العربية](../ar/README.md) · [বাংলা](../bn/README.md) · [Bahasa Indonesia](./README.md) · [日本語](../ja/README.md)
 

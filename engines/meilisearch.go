@@ -54,7 +54,7 @@ func (e *MeilisearchEngine) Update(ctx context.Context, models []scout.ScoutMode
 		return nil
 	}
 	path := e.base + "/indexes/" + url.PathEscape(IndexName(models[0], e.cfg)) + "/documents"
-	_, err := DoJSON(ctx, e.client, http.MethodPut, path, e.headers(), meiliDocuments(models))
+	_, err := DoJSON(ctx, e.client, http.MethodPut, path, e.headers(), meiliDocuments(e.cfg, models))
 	return meiliErr("update", err)
 }
 
@@ -265,13 +265,14 @@ func meiliFilters(b *scout.Builder) string {
 
 // --- helpers ---
 
-func meiliDocuments(models []scout.ScoutModel) []map[string]any {
+func meiliDocuments(cfg *scout.Config, models []scout.ScoutModel) []map[string]any {
 	out := make([]map[string]any, 0, len(models))
 	for _, m := range models {
 		doc := m.ToSearchableArray()
 		if doc == nil {
 			doc = map[string]any{}
 		}
+		withSoftDeleteMetadata(cfg, m, doc)
 		doc[scout.KeyNameOf(m)] = m.ScoutKey()
 		out = append(out, doc)
 	}

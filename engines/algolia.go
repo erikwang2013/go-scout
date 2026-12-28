@@ -89,7 +89,7 @@ func (e *AlgoliaEngine) index(model scout.ScoutModel) string {
 
 // Update upserts models; empty documents are skipped, matching the PHP filter.
 func (e *AlgoliaEngine) Update(ctx context.Context, models []scout.ScoutModel) error {
-	docs := algoliaDocuments(models)
+	docs := algoliaDocuments(e.cfg, models)
 	if len(docs) == 0 {
 		return nil
 	}
@@ -182,10 +182,10 @@ func (e *AlgoliaEngine) Map(ctx context.Context, b *scout.Builder, results *scou
 // GetTotalCount returns the total match count from a result.
 func (e *AlgoliaEngine) GetTotalCount(results *scout.Result) int { return results.Total }
 
-// Flush deletes every object in the model's index.
+// Flush deletes every object in the model's index, keeping the index itself.
 func (e *AlgoliaEngine) Flush(ctx context.Context, model scout.ScoutModel) error {
-	path := e.base() + "/1/indexes/" + e.index(model) + "/objects"
-	_, err := DoJSON(ctx, e.client, http.MethodDelete, path, e.headers(ctx), nil)
+	path := e.base() + "/1/indexes/" + e.index(model) + "/clear"
+	_, err := DoJSON(ctx, e.client, http.MethodPost, path, e.headers(ctx), map[string]any{})
 	return algoliaErr("flush", err)
 }
 
@@ -235,13 +235,14 @@ func (e *AlgoliaEngine) base() string {
 
 // algoliaDocuments turns models into Algolia objects, each carrying its
 // objectID, and drops empty documents.
-func algoliaDocuments(models []scout.ScoutModel) []map[string]any {
+func algoliaDocuments(cfg *scout.Config, models []scout.ScoutModel) []map[string]any {
 	out := make([]map[string]any, 0, len(models))
 	for _, m := range models {
 		doc := m.ToSearchableArray()
 		if len(doc) == 0 {
 			continue
 		}
+		withSoftDeleteMetadata(cfg, m, doc)
 		doc["objectID"] = scout.KeyString(m.ScoutKey())
 		out = append(out, doc)
 	}
@@ -390,9 +391,6 @@ func (e *AlgoliaEngine) parse(raw map[string]any, b *scout.Builder) *scout.Resul
 		res.Took = t
 	}
 	res.Raw = raw
-	for _, p := range b.GetResultProcessors() {
-		res = p(res)
-	}
 	return res
 }
 

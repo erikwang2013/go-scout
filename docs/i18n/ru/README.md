@@ -9,7 +9,7 @@
 # go-scout
 
 > Библиотека синхронизации поиска на Go — порт Laravel Scout для Go (на основе PHP-плагина [webman-scout](https://github.com/shopwwi/webman-scout)).
-> Go 1.24 · чистая реализация только на стандартной библиотеке, ноль сторонних зависимостей · версия v1.4.0
+> Go 1.24 · чистая реализация только на стандартной библиотеке, ноль сторонних зависимостей · версия v1.4.1
 
 **Languages / 语言**: [中文](../../../README.md) · [English](../en/README.md) · [한국어](../ko/README.md) · [Русский](./README.md) · [Deutsch](../de/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [Português](../pt/README.md) · [हिन्दी](../hi/README.md) · [العربية](../ar/README.md) · [বাংলা](../bn/README.md) · [Bahasa Indonesia](../id/README.md) · [日本語](../ja/README.md)
 

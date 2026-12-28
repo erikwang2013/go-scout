@@ -105,11 +105,12 @@ func (m *Manager) createDriver(name string) (Engine, error) {
 	}
 	m.mu.RLock()
 	f, ok := m.factories[name]
+	cfg := m.cfg
 	m.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("%w: driver [%s] not supported", ErrNotSupported, name)
 	}
-	e := f(m.cfg)
+	e := f(cfg)
 	if e == nil {
 		return nil, fmt.Errorf("%w: driver [%s] factory returned nil", ErrScout, name)
 	}

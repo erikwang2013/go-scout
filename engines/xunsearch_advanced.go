@@ -126,6 +126,9 @@ func xsStats(counts map[string]any) map[string]any {
 // ignores the builder filters, as PHP's count() does.
 func (e *XunSearchEngine) xsRangeAggs(ctx context.Context, project, field string, ranges []any) map[string]any {
 	out := map[string]any{}
+	if !xsValidField(field) {
+		return out
+	}
 	for _, r := range ranges {
 		rm, _ := r.(map[string]any)
 		from, to := rm["from"], rm["to"]
@@ -150,14 +153,18 @@ func (e *XunSearchEngine) xsRangeAggs(ctx context.Context, project, field string
 // xsCount runs one count-only query against the search daemon, mirroring
 // XSSearch::count for the range aggregations.
 func (e *XunSearchEngine) xsCount(ctx context.Context, project, query string) (int, error) {
+	ep, err := e.endpoint(project)
+	if err != nil {
+		return 0, err
+	}
 	q := url.Values{
 		"q":        {query},
-		"project":  {project},
-		"charset":  {e.charset},
+		"project":  {ep.name},
+		"charset":  {ep.charset},
 		"per_page": {"1"},
 		"start":    {"0"},
 	}
-	raw, err := DoJSON(ctx, e.client, http.MethodGet, e.searchBase+"/search?"+q.Encode(), nil, nil)
+	raw, err := DoJSON(ctx, e.client, http.MethodGet, ep.searchBase+"/search?"+q.Encode(), nil, nil)
 	if err != nil {
 		return 0, err
 	}

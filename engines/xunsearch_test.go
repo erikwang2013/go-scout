@@ -253,6 +253,14 @@ func TestXunSearchProjectIni(t *testing.T) {
 		}
 	})
 
+	t.Run("project name cannot escape config path", func(t *testing.T) {
+		for _, p := range []string{"../secret", "sub/posts", "..", "."} {
+			if _, err := e.endpoint(p); err == nil {
+				t.Errorf("endpoint(%q) should be rejected", p)
+			}
+		}
+	})
+
 	t.Run("no config path falls back to env", func(t *testing.T) {
 		t.Setenv("XUNSEARCH_CONFIG_PATH", "")
 		t.Setenv("XUNSEARCH_INDEX_PORT", "8399")
@@ -265,6 +273,38 @@ func TestXunSearchProjectIni(t *testing.T) {
 			t.Errorf("fallback wrong: %+v", ep)
 		}
 	})
+}
+
+// Range aggregation count queries must resolve the project ini like run()
+// does, not fall back to the engine's env-derived search base.
+func TestXunSearchRangeCountUsesProjectIni(t *testing.T) {
+	srv, rec := mtsCapture(t, `{"total":3,"docs":[]}`)
+	dir := t.TempDir()
+	ini := "project.name = blog\nserver.search = " + srv.URL + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "posts.ini"), []byte(ini), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XUNSEARCH_CONFIG_PATH", dir)
+	e := NewXunSearch(scout.DefaultConfig())
+	e.client = srv.Client()
+	ctx := context.Background()
+	b := scout.NewBuilder(&stubModel{ID: 1}, nil, e, scout.DefaultConfig(), "", nil, false)
+	b.Within("posts")
+	b.Aggregate("price", "range", "price", map[string]any{
+		"ranges": []any{map[string]any{"from": 1, "to": 10, "key": "low"}},
+	})
+
+	aggs, err := e.GetAggregations(ctx, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts, _ := aggs["price"].(map[string]any)
+	if counts["low"] != 3 {
+		t.Errorf("range count = %v, want 3 (via ini search base)", counts["low"])
+	}
+	if len(rec.calls) != 2 {
+		t.Errorf("daemon calls = %v, want 2 (search + range count)", rec.calls)
+	}
 }
 
 func TestXSIniParsing(t *testing.T) {
